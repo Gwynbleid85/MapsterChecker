@@ -5,12 +5,18 @@ using SampleApp2;
 
 namespace SampleApp;
 
+public record RecursiveRecordA(int Id, RecursiveRecordA[] Children);
+
+public record RecursiveRecordB(int Id, RecursiveRecordB[] Children);
 
 public record RecordA(int Id, string Name);
+
 public record RecordB(int Id, string Name);
 
 public record RecordC(string Id, string Name);
+
 public record RecordD(string Id, string[] Name, int Age);
+
 public record RecordE(string Id, string Name, int Age);
 
 public class SimpleClassA
@@ -24,10 +30,9 @@ public class CompoundClassA
     public int Id { get; set; }
     public string Name { get; set; }
     public RecordA[] Nested { get; set; }
-    
+
     public PhoneNumber[] PhoneNumbers { get; set; }
 }
-
 
 public class CompoundClassB
 {
@@ -35,7 +40,6 @@ public class CompoundClassB
     public string Name { get; set; }
     public RecordB[] Nested { get; set; }
     public SampleApp2.PhoneNumber[] PhoneNumbers { get; set; }
-    
 }
 
 public partial class PartialClassA
@@ -48,7 +52,7 @@ public class AfterMappingObjectA
 {
     public int Id { get; set; }
     public required string[] Data { get; set; }
-    
+
     public string ExtraProperty { get; set; } = "Extra";
 }
 
@@ -56,7 +60,7 @@ public class AfterMappingObjectB
 {
     public int Id { get; set; }
     public required string Data { get; set; }
-    
+
     public string ExtraProperty { get; set; } = "Extra";
 }
 
@@ -74,9 +78,8 @@ public class Person
     public string? Name { get; set; }
     public int Age { get; set; }
     public DateTime? BirthDate { get; set; }
-    
+
     public Address Address { get; set; }
-    
 }
 
 public class AddressDto
@@ -93,7 +96,7 @@ public class PersonDto
     public string Name { get; set; } = string.Empty;
     public int Age { get; set; }
     public DateTime? BirthDate { get; set; }
-    
+
     public AddressDto Address { get; set; }
 }
 
@@ -156,7 +159,6 @@ public class PhoneNumber : IFormattable
         return $"+{CountryCode} {coveredPart}{visiblePart}";
     }
 
-
     /// <inherit />
     public override string ToString()
     {
@@ -169,7 +171,10 @@ public class PhoneNumber : IFormattable
     /// <param name="coveredNumber">The covered phone number to search for (e.g., +1 *********123). </param>
     /// <param name="phoneNumbers">The list of phone numbers to search within. </param>
     /// <returns>Phone number</returns>
-    public static Result<PhoneNumber> FindInCoveredList(string coveredNumber, PhoneNumber[] phoneNumbers)
+    public static Result<PhoneNumber> FindInCoveredList(
+        string coveredNumber,
+        PhoneNumber[] phoneNumbers
+    )
     {
         foreach (var phoneNumber in phoneNumbers)
         {
@@ -182,7 +187,6 @@ public class PhoneNumber : IFormattable
         return Result.Error("Phone number not found in the list.", HttpStatusCode.BadRequest);
     }
 }
-
 
 public record CreateNewRoleCommand(string Name, string Description);
 

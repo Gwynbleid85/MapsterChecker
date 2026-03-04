@@ -2331,6 +2331,306 @@ public class TestClass
 
     #endregion
 
+    [Fact]
+    public async Task RecursiveTypes_ShouldNotCauseStackOverflow()
+    {
+        const string testCode = @"
+using Mapster;
+using System.Collections.Generic;
+
+public record RecursiveRecordA(string Name, RecursiveRecordA[] Children);
+public record RecursiveRecordB(string Name, RecursiveRecordB[] Children);
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var a = new RecursiveRecordA(""root"", new RecursiveRecordA[0]);
+        var b = a.Adapt<RecursiveRecordB>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task MutuallyRecursiveTypes_ShouldNotCauseStackOverflow()
+    {
+        const string testCode = @"
+using Mapster;
+
+public class NodeA { public string Name { get; set; } public NodeB? Child { get; set; } }
+public class NodeB { public string Name { get; set; } public NodeA? Child { get; set; } }
+public class NodeADto { public string Name { get; set; } public NodeBDto? Child { get; set; } }
+public class NodeBDto { public string Name { get; set; } public NodeADto? Child { get; set; } }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var a = new NodeA { Name = ""root"", Child = new NodeB { Name = ""child"" } };
+        var dto = a.Adapt<NodeADto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task TripleCyclicTypes_ShouldNotCauseStackOverflow()
+    {
+        const string testCode = @"
+using Mapster;
+
+public class CycA { public string Name { get; set; } public CycB? Next { get; set; } }
+public class CycB { public string Name { get; set; } public CycC? Next { get; set; } }
+public class CycC { public string Name { get; set; } public CycA? Next { get; set; } }
+public class CycADto { public string Name { get; set; } public CycBDto? Next { get; set; } }
+public class CycBDto { public string Name { get; set; } public CycCDto? Next { get; set; } }
+public class CycCDto { public string Name { get; set; } public CycADto? Next { get; set; } }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var a = new CycA { Name = ""a"", Next = new CycB { Name = ""b"", Next = new CycC { Name = ""c"" } } };
+        var dto = a.Adapt<CycADto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task RecursiveTypeWithNullabilityMismatch_ShouldReportWarning()
+    {
+        const string testCode = @"
+#nullable enable
+using Mapster;
+
+public class TreeNode { public string? Name { get; set; } public TreeNode[]? Children { get; set; } }
+public class TreeNodeDto { public string Name { get; set; } = string.Empty; public TreeNodeDto[] Children { get; set; } = System.Array.Empty<TreeNodeDto>(); }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var node = new TreeNode { Name = ""root"" };
+        var dto = node.Adapt<TreeNodeDto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode,
+            DiagnosticResult.CompilerWarning("MAPSTER001P")
+                .WithSpan(13, 19, 13, 44)
+                .WithArguments("Children", "TreeNode[]?", "TreeNodeDto[]"),
+            DiagnosticResult.CompilerWarning("MAPSTER001P")
+                .WithSpan(13, 19, 13, 44)
+                .WithArguments("Name", "string?", "string"));
+    }
+
+    [Fact]
+    public async Task RecursiveTypeWithPropertyIncompatibility_ShouldReportError()
+    {
+        const string testCode = @"
+using Mapster;
+
+public class Node { public int Value { get; set; } public Node? Next { get; set; } }
+public class NodeDto { public System.DateTime Value { get; set; } public NodeDto? Next { get; set; } }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var node = new Node { Value = 42 };
+        var dto = node.Adapt<NodeDto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode,
+            DiagnosticResult.CompilerError("MAPSTER002P")
+                .WithSpan(12, 19, 12, 40)
+                .WithArguments("Next.Next.Next.Next.Value", "int", "System.DateTime"),
+            DiagnosticResult.CompilerError("MAPSTER002P")
+                .WithSpan(12, 19, 12, 40)
+                .WithArguments("Next.Next.Next.Value", "int", "System.DateTime"),
+            DiagnosticResult.CompilerError("MAPSTER002P")
+                .WithSpan(12, 19, 12, 40)
+                .WithArguments("Next.Next.Value", "int", "System.DateTime"),
+            DiagnosticResult.CompilerError("MAPSTER002P")
+                .WithSpan(12, 19, 12, 40)
+                .WithArguments("Next.Value", "int", "System.DateTime"),
+            DiagnosticResult.CompilerError("MAPSTER002P")
+                .WithSpan(12, 19, 12, 40)
+                .WithArguments("Value", "int", "System.DateTime"));
+    }
+
+    [Fact]
+    public async Task SelfReferencingClassWithList_ShouldNotCauseStackOverflow()
+    {
+        const string testCode = @"
+using Mapster;
+using System.Collections.Generic;
+
+public class Category { public string Name { get; set; } public List<Category> SubCategories { get; set; } = new(); }
+public class CategoryDto { public string Name { get; set; } public List<CategoryDto> SubCategories { get; set; } = new(); }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var cat = new Category { Name = ""root"", SubCategories = new List<Category>() };
+        var dto = cat.Adapt<CategoryDto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task RecursiveTypeWithDifferentCollectionTypes_ShouldNotCauseStackOverflow()
+    {
+        const string testCode = @"
+using Mapster;
+using System.Collections.Generic;
+
+public class Folder { public string Name { get; set; } public List<Folder> SubFolders { get; set; } = new(); }
+public class FolderDto { public string Name { get; set; } public FolderDto[] SubFolders { get; set; } = System.Array.Empty<FolderDto>(); }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var folder = new Folder { Name = ""root"", SubFolders = new List<Folder>() };
+        var dto = folder.Adapt<FolderDto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task DeeplyNestedNonRecursiveTypes_ShouldAnalyzeWithinDepthLimit()
+    {
+        const string testCode = @"
+using Mapster;
+
+public class L7 { public string Value { get; set; } }
+public class L6 { public L7 Inner { get; set; } }
+public class L5 { public L6 Inner { get; set; } }
+public class L4 { public L5 Inner { get; set; } }
+public class L3 { public L4 Inner { get; set; } }
+public class L2 { public L3 Inner { get; set; } }
+public class L1 { public L2 Inner { get; set; } }
+
+public class L7Dto { public string Value { get; set; } }
+public class L6Dto { public L7Dto Inner { get; set; } }
+public class L5Dto { public L6Dto Inner { get; set; } }
+public class L4Dto { public L5Dto Inner { get; set; } }
+public class L3Dto { public L4Dto Inner { get; set; } }
+public class L2Dto { public L3Dto Inner { get; set; } }
+public class L1Dto { public L2Dto Inner { get; set; } }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var src = new L1 { Inner = new L2 { Inner = new L3 { Inner = new L4 { Inner = new L5 { Inner = new L6 { Inner = new L7 { Value = ""deep"" } } } } } } };
+        var dto = src.Adapt<L1Dto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task MultipleAdaptCallsWithRecursiveTypes_ShouldNotInterfere()
+    {
+        const string testCode = @"
+using Mapster;
+using System.Collections.Generic;
+
+public class TreeA { public string Label { get; set; } public TreeA? Left { get; set; } }
+public class TreeADto { public string Label { get; set; } public TreeADto? Left { get; set; } }
+
+public class GraphNode { public int Id { get; set; } public List<GraphNode> Neighbors { get; set; } = new(); }
+public class GraphNodeDto { public int Id { get; set; } public List<GraphNodeDto> Neighbors { get; set; } = new(); }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var tree = new TreeA { Label = ""root"" };
+        var treeDto = tree.Adapt<TreeADto>();
+
+        var graph = new GraphNode { Id = 1 };
+        var graphDto = graph.Adapt<GraphNodeDto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task RecursiveRecordBinaryTree_ShouldNotCauseStackOverflow()
+    {
+        const string testCode = @"
+using Mapster;
+
+public record BinaryTree(string Value, BinaryTree? Left, BinaryTree? Right);
+public record BinaryTreeDto(string Value, BinaryTreeDto? Left, BinaryTreeDto? Right);
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var tree = new BinaryTree(""root"", new BinaryTree(""left"", null, null), new BinaryTree(""right"", null, null));
+        var dto = tree.Adapt<BinaryTreeDto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task MutuallyRecursiveWithNullabilityMismatch_ShouldReportWarning()
+    {
+        const string testCode = @"
+#nullable enable
+using Mapster;
+
+public class Parent { public string? Label { get; set; } public Child? Kid { get; set; } }
+public class Child { public string? Tag { get; set; } public Parent? Guardian { get; set; } }
+public class ParentDto { public string Label { get; set; } = string.Empty; public ChildDto? Kid { get; set; } }
+public class ChildDto { public string Tag { get; set; } = string.Empty; public ParentDto? Guardian { get; set; } }
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var parent = new Parent { Label = ""p"", Kid = new Child { Tag = ""c"" } };
+        var dto = parent.Adapt<ParentDto>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode,
+            DiagnosticResult.CompilerWarning("MAPSTER001P")
+                .WithSpan(15, 19, 15, 44)
+                .WithArguments("Kid.Guardian.Kid.Guardian.Label", "string?", "string"),
+            DiagnosticResult.CompilerWarning("MAPSTER001P")
+                .WithSpan(15, 19, 15, 44)
+                .WithArguments("Kid.Guardian.Kid.Tag", "string?", "string"),
+            DiagnosticResult.CompilerWarning("MAPSTER001P")
+                .WithSpan(15, 19, 15, 44)
+                .WithArguments("Kid.Guardian.Label", "string?", "string"),
+            DiagnosticResult.CompilerWarning("MAPSTER001P")
+                .WithSpan(15, 19, 15, 44)
+                .WithArguments("Kid.Tag", "string?", "string"),
+            DiagnosticResult.CompilerWarning("MAPSTER001P")
+                .WithSpan(15, 19, 15, 44)
+                .WithArguments("Label", "string?", "string"));
+    }
+
     private static async Task VerifyAnalyzerAsync(string source, params DiagnosticResult[] expected)
     {
         var test = new CSharpAnalyzerTest<MapsterAdaptAnalyzer, DefaultVerifier>

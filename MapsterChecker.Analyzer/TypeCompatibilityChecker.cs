@@ -24,7 +24,7 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
     /// <param name="destinationType">The destination type being mapped to</param>
     /// <param name="overriddenProperties">Properties that are overridden in a with expression and should be excluded from checking</param>
     /// <returns>Complete compatibility analysis result with any issues found</returns>
-    public TypeCompatibilityResult CheckCompatibility(ITypeSymbol sourceType, ITypeSymbol destinationType, HashSet<string>? overriddenProperties = null)
+    public TypeCompatibilityResult CheckCompatibility(ITypeSymbol sourceType, ITypeSymbol destinationType, HashSet<string>? overriddenProperties = null, HashSet<string>? visitedTypePairs = null, Dictionary<string, PropertyAnalysisResult>? sharedCache = null)
     {
         var result = new TypeCompatibilityResult();
 
@@ -57,14 +57,14 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
         // For collections, type-level analysis is sufficient
         if (!sourceIsCollection && !destIsCollection && ShouldPerformPropertyAnalysis(sourceType, destinationType, hasAfterMapping))
         {
-            var propertyAnalyzer = new PropertyMappingAnalyzer(semanticModel, configurationRegistry);
+            var propertyAnalyzer = new PropertyMappingAnalyzer(semanticModel, configurationRegistry, visitedTypePairs, sharedCache);
             var propertyResult = propertyAnalyzer.AnalyzePropertyMapping(sourceType, destinationType, overriddenProperties);
-            
+
             result.PropertyIssues = propertyResult.Issues;
             result.HasCircularReferences = propertyResult.HasCircularReference;
             result.MaxDepthReached = propertyResult.MaxDepthReached;
         }
-        
+
         // For collections, perform element-level analysis when appropriate
         if (sourceIsCollection && destIsCollection)
         {
@@ -143,7 +143,7 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
                     else
                     {
                         // For complex types, use the property analyzer
-                        var propertyAnalyzer = new PropertyMappingAnalyzer(semanticModel, configurationRegistry);
+                        var propertyAnalyzer = new PropertyMappingAnalyzer(semanticModel, configurationRegistry, visitedTypePairs, sharedCache);
                         var propertyResult = propertyAnalyzer.AnalyzePropertyMapping(sourceElementType, destElementType, overriddenProperties);
                         
                         var issues = analyzeOnlyNullability 

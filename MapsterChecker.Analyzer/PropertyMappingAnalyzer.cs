@@ -15,14 +15,15 @@ namespace MapsterChecker.Analyzer;
 /// </summary>
 /// <param name="semanticModel">The semantic model used for type analysis</param>
 /// <param name="configurationRegistry">The registry containing custom mapping configurations</param>
-public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigurationRegistry? configurationRegistry = null)
+public class PropertyMappingAnalyzer(
+    SemanticModel semanticModel,
+    MappingConfigurationRegistry? configurationRegistry = null,
+    HashSet<string>? visitedTypePairs = null,
+    Dictionary<string, PropertyAnalysisResult>? sharedCache = null)
 {
-    private readonly Dictionary<string, PropertyAnalysisResult> _analysisCache = new();
-    private readonly HashSet<string> _currentAnalysisStack = new();
+    private readonly Dictionary<string, PropertyAnalysisResult> _analysisCache = sharedCache ?? new();
+    private readonly HashSet<string> _visitedTypePairs = visitedTypePairs ?? new();
     private const int MaxRecursionDepth = 5;
-    
-    private ITypeSymbol? _rootSourceType;
-    private ITypeSymbol? _rootDestinationType;
 
     /// <summary>
     /// Analyzes property mapping compatibility between source and destination types.
@@ -34,20 +35,18 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
     /// <returns>Analysis result containing any property compatibility issues found</returns>
     public PropertyAnalysisResult AnalyzePropertyMapping(ITypeSymbol sourceType, ITypeSymbol destinationType, HashSet<string>? overriddenProperties = null)
     {
-        // Set root types for custom mapping lookups
-        _rootSourceType = sourceType;
-        _rootDestinationType = destinationType;
-        
         var cacheKey = $"{sourceType.ToDisplayString()}→{destinationType.ToDisplayString()}";
         
-        // Return cached result if available
+        // Return cached result if available (shared across analyzer instances)
         if (_analysisCache.TryGetValue(cacheKey, out var cachedResult))
         {
             return cachedResult;
         }
 
-        // Detect circular references to prevent infinite recursion
-        if (_currentAnalysisStack.Contains(cacheKey))
+        // Add-only visited set: if already being analyzed up the call chain, it's a cycle.
+        // Unlike a stack (add/remove), entries are never removed so the protection
+        // persists across all analyzer instances sharing this set.
+        if (!_visitedTypePairs.Add(cacheKey))
         {
             return new PropertyAnalysisResult
             {
@@ -56,18 +55,9 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
             };
         }
 
-        _currentAnalysisStack.Add(cacheKey);
-        
-        try
-        {
-            var result = PerformPropertyAnalysis(sourceType, destinationType, "", 0, overriddenProperties);
-            _analysisCache[cacheKey] = result;
-            return result;
-        }
-        finally
-        {
-            _currentAnalysisStack.Remove(cacheKey);
-        }
+        var result = PerformPropertyAnalysis(sourceType, destinationType, "", 0, sourceType, destinationType, overriddenProperties);
+        _analysisCache[cacheKey] = result;
+        return result;
     }
 
     /// <summary>
@@ -81,10 +71,12 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
     /// <param name="overriddenProperties">Properties that are overridden in a with expression and should be excluded from checking</param>
     /// <returns>Analysis result with any property compatibility issues found</returns>
     private PropertyAnalysisResult PerformPropertyAnalysis(
-        ITypeSymbol sourceType, 
+        ITypeSymbol sourceType,
         ITypeSymbol destinationType,
         string propertyPath,
         int currentDepth,
+        ITypeSymbol rootSourceType,
+        ITypeSymbol rootDestinationType,
         HashSet<string>? overriddenProperties = null)
     {
         var issues = new List<PropertyCompatibilityIssue>();
@@ -166,11 +158,11 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
             var currentPropertyPath = CombinePropertyPath(propertyPath, destName);
             
             // Check for custom property mapping first (using root types for mapping lookup)
-            if (configurationRegistry != null && _rootSourceType != null && _rootDestinationType != null && 
-                configurationRegistry.HasPropertyMapping(_rootSourceType, _rootDestinationType, destName))
+            if (configurationRegistry != null &&
+                configurationRegistry.HasPropertyMapping(rootSourceType, rootDestinationType, destName))
             {
                 // Property has custom mapping, validate the custom expression instead and skip default validation
-                var customMapping = configurationRegistry.GetPropertyMapping(_rootSourceType, _rootDestinationType, destName);
+                var customMapping = configurationRegistry.GetPropertyMapping(rootSourceType, rootDestinationType, destName);
                 if (customMapping != null)
                 {
                     var customValidationResult = ValidateCustomPropertyMapping(customMapping, sourceSymbol, destSymbol, currentPropertyPath);
@@ -181,8 +173,8 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
             }
 
             // Check if there's an AfterMapping configuration that can handle property incompatibilities
-            var hasAfterMapping = configurationRegistry != null && _rootSourceType != null && _rootDestinationType != null && 
-                                   configurationRegistry.HasMappingOfType(_rootSourceType, _rootDestinationType, CustomMappingType.AfterMapping);
+            var hasAfterMapping = configurationRegistry != null &&
+                                   configurationRegistry.HasMappingOfType(rootSourceType, rootDestinationType, CustomMappingType.AfterMapping);
 
             if (hasAfterMapping)
             {
@@ -213,6 +205,8 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
                     destType,          // destType is already the destination property type
                     currentPropertyPath,
                     currentDepth + 1,
+                    rootSourceType,
+                    rootDestinationType,
                     overriddenProperties);
 
                 issues.AddRange(nestedResult.Issues);
@@ -254,7 +248,7 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
         
         // For field mappings, perform basic compatibility check using TypeCompatibilityChecker
         var typeChecker = new TypeCompatibilityChecker(semanticModel, configurationRegistry);
-        var compatibilityResult = typeChecker.CheckCompatibility(sourceType, destType);
+        var compatibilityResult = typeChecker.CheckCompatibility(sourceType, destType, visitedTypePairs: _visitedTypePairs, sharedCache: _analysisCache);
         
         var issues = new List<PropertyCompatibilityIssue>();
         
@@ -296,7 +290,7 @@ public class PropertyMappingAnalyzer(SemanticModel semanticModel, MappingConfigu
         var issues = new List<PropertyCompatibilityIssue>();
         
         var typeChecker = new TypeCompatibilityChecker(semanticModel, configurationRegistry);
-        var compatibilityResult = typeChecker.CheckCompatibility(sourceProperty.Type, destinationProperty.Type);
+        var compatibilityResult = typeChecker.CheckCompatibility(sourceProperty.Type, destinationProperty.Type, visitedTypePairs: _visitedTypePairs, sharedCache: _analysisCache);
 
         // Check for nullable to non-nullable issues
         if (compatibilityResult.HasNullabilityIssue)
