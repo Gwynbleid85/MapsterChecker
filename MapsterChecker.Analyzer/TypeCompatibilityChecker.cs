@@ -980,45 +980,27 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
         var sourceCollectionType = GetCollectionTypeName(sourceType);
         var destCollectionType = GetCollectionTypeName(destinationType);
         
-        // Define compatible collection mappings
-        var compatibleMappings = new Dictionary<string, HashSet<string>>
+        // All standard collection types are mutually compatible in Mapster.
+        // Mapster iterates the source IEnumerable and constructs the destination collection.
+        var allCollectionTypes = new HashSet<string>
         {
-            ["Array"] = new HashSet<string> { "Array", "List", "IEnumerable", "ICollection", "IList" },
-            ["List"] = new HashSet<string> { "List", "Array", "IEnumerable", "ICollection", "IList" },
-            ["IEnumerable"] = new HashSet<string> { "IEnumerable", "Array", "List", "ICollection", "IList", "HashSet", "ISet" },
-            ["ICollection"] = new HashSet<string> { "ICollection", "Array", "List", "IEnumerable", "IList", "HashSet", "ISet" },
-            ["IList"] = new HashSet<string> { "IList", "Array", "List", "IEnumerable", "ICollection" },
-            ["HashSet"] = new HashSet<string> { "HashSet", "IEnumerable", "ICollection", "ISet" },
-            ["ISet"] = new HashSet<string> { "ISet", "HashSet", "IEnumerable", "ICollection" }
+            "Array", "List", "HashSet", "IEnumerable", "ICollection", "IList", "ISet", "Queue", "Stack"
         };
-        
-        // Check if the mapping is allowed
-        if (compatibleMappings.ContainsKey(sourceCollectionType) && 
-            compatibleMappings[sourceCollectionType].Contains(destCollectionType))
+
+        // Check if both source and destination are known collection types
+        if (allCollectionTypes.Contains(sourceCollectionType) &&
+            allCollectionTypes.Contains(destCollectionType))
         {
             var sourceElementType = GetCollectionElementType(sourceType);
             var destElementType = GetCollectionElementType(destinationType);
-            
+
             if (sourceElementType == null || destElementType == null)
                 return false;
-            
+
             // Check element type compatibility (avoiding infinite recursion)
             return AreElementTypesCompatible(sourceElementType, destElementType);
         }
-        
-        // Specific cross-collection mappings that require custom configuration
-        var restrictedMappings = new[] 
-        { 
-            (Source: "HashSet", Dest: "List"),
-            (Source: "List", Dest: "HashSet")
-        };
-        
-        foreach (var (Source, Dest) in restrictedMappings)
-        {
-            if (sourceCollectionType == Source && destCollectionType == Dest)
-                return false; // Requires custom configuration
-        }
-        
+
         return false; // Not compatible by default
     }
 
@@ -1037,10 +1019,12 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
             {
                 "List" => "List",
                 "HashSet" => "HashSet",
-                "IEnumerable" => "IEnumerable", 
+                "IEnumerable" => "IEnumerable",
                 "ICollection" => "ICollection",
                 "IList" => "IList",
                 "ISet" => "ISet",
+                "Queue" => "Queue",
+                "Stack" => "Stack",
                 _ => typeName
             };
         }

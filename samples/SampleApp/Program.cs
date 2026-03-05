@@ -205,4 +205,10 @@ public class MappingTests
 
         var recordB = recordA.Adapt<RecursiveRecordB>();
     }
+
+    private static void CollectionConversion()
+    {
+        var hashSetOfInts = new HashSet<int> { 1, 2, 3 };
+        var listOfInts = hashSetOfInts.Adapt<List<float>>();
+    }
 }

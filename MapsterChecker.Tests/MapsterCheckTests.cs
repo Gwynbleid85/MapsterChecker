@@ -804,7 +804,7 @@ public class TestClass
     }
 
     [Fact]
-    public async Task HashSet_ToList_SameElementType_RequiresCustomMapping()
+    public async Task HashSet_ToList_SameElementType_ShouldNotReportDiagnostic()
     {
         const string testCode = @"
 using Mapster;
@@ -815,8 +815,7 @@ public class TestClass
     public void TestMethod()
     {
         var hashSet = new HashSet<string> {""a"", ""b"", ""c""};
-        // Cross-collection mapping may require custom configuration
-        var list = {|MAPSTER002:hashSet.Adapt<List<string>>()|}; 
+        var list = hashSet.Adapt<List<string>>();
     }
 }";
 
@@ -824,7 +823,7 @@ public class TestClass
     }
 
     [Fact]
-    public async Task List_ToHashSet_SameElementType_RequiresCustomMapping()
+    public async Task List_ToHashSet_SameElementType_ShouldNotReportDiagnostic()
     {
         const string testCode = @"
 using Mapster;
@@ -835,8 +834,7 @@ public class TestClass
     public void TestMethod()
     {
         var list = new List<string> {""a"", ""b"", ""c""};
-        // Cross-collection mapping may require custom configuration
-        var hashSet = {|MAPSTER002:list.Adapt<HashSet<string>>()|}; 
+        var hashSet = list.Adapt<HashSet<string>>();
     }
 }";
 

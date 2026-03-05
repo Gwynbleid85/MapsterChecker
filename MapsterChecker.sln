@@ -10,6 +10,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SampleApp2", "SampleApp2\Sa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MapsterChecker.Tests", "MapsterChecker.Tests\MapsterChecker.Tests.csproj", "{BF88236A-D462-4848-8F70-C2FA4DBAE4C6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Playground", "Playground\Playground.csproj", "{3678F319-3B06-414E-B912-250986BB3987}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,9 @@ Global
 		{BF88236A-D462-4848-8F70-C2FA4DBAE4C6}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BF88236A-D462-4848-8F70-C2FA4DBAE4C6}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BF88236A-D462-4848-8F70-C2FA4DBAE4C6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3678F319-3B06-414E-B912-250986BB3987}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3678F319-3B06-414E-B912-250986BB3987}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3678F319-3B06-414E-B912-250986BB3987}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3678F319-3B06-414E-B912-250986BB3987}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
