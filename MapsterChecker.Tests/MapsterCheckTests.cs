@@ -1093,6 +1093,105 @@ public class TestClass
     }
 
     [Fact]
+    public async Task IReadOnlyList_ShapeIdenticalCrossNamespaceRecords_ShouldNotReportDiagnostic()
+    {
+        const string testCode = @"
+using Mapster;
+using System.Collections.Generic;
+
+namespace App
+{
+    public record Item(string Name);
+    public record Box(IReadOnlyList<Item> Items);
+}
+
+namespace Api
+{
+    public record Item(string Name);
+    public record Box(IReadOnlyList<Item> Items);
+}
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var source = new App.Box(new List<App.Item> { new App.Item(""a"") });
+
+        // Should not report error - App.Item and Api.Item are shape-identical records
+        var result = source.Adapt<Api.Box>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task IReadOnlyCollection_ShapeIdenticalCrossNamespaceRecords_ShouldNotReportDiagnostic()
+    {
+        const string testCode = @"
+using Mapster;
+using System.Collections.Generic;
+
+namespace App
+{
+    public record Item(string Name);
+    public record Box(IReadOnlyCollection<Item> Items);
+}
+
+namespace Api
+{
+    public record Item(string Name);
+    public record Box(IReadOnlyCollection<Item> Items);
+}
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var source = new App.Box(new List<App.Item> { new App.Item(""a"") });
+
+        // Should not report error - App.Item and Api.Item are shape-identical records
+        var result = source.Adapt<Api.Box>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
+    public async Task List_ShapeIdenticalCrossNamespaceRecords_ShouldNotReportDiagnostic()
+    {
+        const string testCode = @"
+using Mapster;
+using System.Collections.Generic;
+
+namespace App
+{
+    public record Item(string Name);
+    public record Box(List<Item> Items);
+}
+
+namespace Api
+{
+    public record Item(string Name);
+    public record Box(List<Item> Items);
+}
+
+public class TestClass
+{
+    public void TestMethod()
+    {
+        var source = new App.Box(new List<App.Item> { new App.Item(""a"") });
+
+        // Should not report error - App.Item and Api.Item are shape-identical records
+        var result = source.Adapt<Api.Box>();
+    }
+}";
+
+        await VerifyAnalyzerAsync(testCode);
+    }
+
+    [Fact]
     public async Task Collections_WithIncompatibleComplexTypes_ShouldReportDiagnostic()
     {
         const string testCode = @"

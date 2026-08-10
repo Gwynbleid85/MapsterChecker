@@ -169,6 +169,7 @@ var result = sourceObject.Adapt<TargetType>();
 ### Collection Compatibility
 - `List<T>` → `IEnumerable<U>`: Checks T → U compatibility
 - `T[]` → `List<U>`: Checks T → U compatibility
+- Read-only interfaces (`IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `IReadOnlySet<T>`) are treated like their mutable counterparts
 - Collections with incompatible element types: ❌ MAPSTER002
 
 ## Building from Source
