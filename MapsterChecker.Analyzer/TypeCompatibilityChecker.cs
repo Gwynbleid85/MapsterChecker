@@ -943,6 +943,10 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
                 "System.Collections.Generic.HashSet<T>",
                 "System.Collections.Generic.Dictionary<TKey, TValue>",
                 "System.Collections.Generic.IDictionary<TKey, TValue>",
+                "System.Collections.Generic.IReadOnlyList<T>",
+                "System.Collections.Generic.IReadOnlyCollection<T>",
+                "System.Collections.Generic.IReadOnlySet<T>",
+                "System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>",
                 "System.Collections.Generic.Queue<T>",
                 "System.Collections.Generic.Stack<T>",
                 "System.Collections.ObjectModel.Collection<T>",
@@ -984,7 +988,8 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
         // Mapster iterates the source IEnumerable and constructs the destination collection.
         var allCollectionTypes = new HashSet<string>
         {
-            "Array", "List", "HashSet", "IEnumerable", "ICollection", "IList", "ISet", "Queue", "Stack"
+            "Array", "List", "HashSet", "IEnumerable", "ICollection", "IList", "ISet", "Queue", "Stack",
+            "IReadOnlyList", "IReadOnlyCollection", "IReadOnlySet"
         };
 
         // Check if both source and destination are known collection types
@@ -1023,6 +1028,9 @@ public class TypeCompatibilityChecker(SemanticModel semanticModel, MappingConfig
                 "ICollection" => "ICollection",
                 "IList" => "IList",
                 "ISet" => "ISet",
+                "IReadOnlyList" => "IReadOnlyList",
+                "IReadOnlyCollection" => "IReadOnlyCollection",
+                "IReadOnlySet" => "IReadOnlySet",
                 "Queue" => "Queue",
                 "Stack" => "Stack",
                 _ => typeName
